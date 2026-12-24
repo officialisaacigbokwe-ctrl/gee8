@@ -194,6 +194,20 @@ export default function HomePage() {
             </p>
           </div>
 
+
+<div className="flex flex-wrap items-center gap-5 text-xs text-gray-400">
+  <Link href="/privacy" className="transition hover:text-white">
+    Privacy Policy
+  </Link>
+  <Link href="/terms" className="transition hover:text-white">
+    Terms and Conditions
+  </Link>
+  <Link href="/events" className="transition hover:text-white">
+    Explore Events
+  </Link>
+</div>
+
+
           <p className="text-xs text-gray-400">
             © 2026 Gee8. All rights reserved. 
           </p>
