@@ -98,6 +98,10 @@ export default async function PlatformDashboard() {
           <ArrowLeft size={16} /> Event admin dashboard
         </Link>
 
+        <Link href="/platform/users">
+  Account management
+</Link>
+
         <div className="mb-9">
           <p className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-[#d86625]">
             Gee8 Central Management

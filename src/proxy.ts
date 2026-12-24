@@ -24,16 +24,15 @@ export async function proxy(request: NextRequest) {
             response.cookies.set(name, value, options);
           });
 
-          Object.entries(headers).forEach(([name, value]) => {
+          for (const [name, value] of Object.entries(headers)) {
             response.headers.set(name, value);
-          });
+          }
         },
       },
     }
   );
 
-  // Refresh and validate the session while preserving refreshed cookies.
-  await supabase.auth.getUser();
+  await supabase.auth.getClaims();
 
   return response;
 }
