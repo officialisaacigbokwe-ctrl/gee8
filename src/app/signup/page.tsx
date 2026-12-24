@@ -1,8 +1,9 @@
 
 import { signUp } from "@/app/auth/actions";
 import Link from "next/link";
+import { Suspense } from "react";
 
-export default async function SignupPage({
+async function SignupContent({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string }>;
@@ -119,7 +120,11 @@ export default async function SignupPage({
                 />
                 <span>
                   I agree to the{" "}
-                  <Link href="/terms" target="_blank" className="font-semibold text-[#C85A24] underline">
+                  <Link
+                    href="/terms"
+                    target="_blank"
+                    className="font-semibold text-[#C85A24] underline"
+                  >
                     Terms and Conditions
                   </Link>.
                 </span>
@@ -134,7 +139,11 @@ export default async function SignupPage({
                 />
                 <span>
                   I have read and accept the{" "}
-                  <Link href="/privacy" target="_blank" className="font-semibold text-[#C85A24] underline">
+                  <Link
+                    href="/privacy"
+                    target="_blank"
+                    className="font-semibold text-[#C85A24] underline"
+                  >
                     Privacy Policy
                   </Link>.
                 </span>
@@ -158,5 +167,25 @@ export default async function SignupPage({
         </div>
       </section>
     </main>
+  );
+}
+
+export default function SignupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen flex items-center justify-center bg-[#C85A24]">
+          <div className="rounded-2xl bg-white px-8 py-6 text-gray-700">
+            Loading registration...
+          </div>
+        </main>
+      }
+    >
+      <SignupContent searchParams={searchParams} />
+    </Suspense>
   );
 }

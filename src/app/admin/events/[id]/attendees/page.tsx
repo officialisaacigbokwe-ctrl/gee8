@@ -7,6 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import AttendeeImport from "./AttendeeImport";
 import ClaimCodeExport from "./ClaimCodeExport";
 
+export const instant = false;
+
 const errorMessages: Record<string, string> = {
   missing_fields: "Please complete all required fields.",
   invalid_email: "Please enter a valid email address.",
@@ -346,7 +348,11 @@ export default async function AttendeesPage({
   const [{ id }, query] = await Promise.all([params, searchParams]);
 
   return (
-    <Suspense fallback={<div className="p-8">Loading attendee management...</div>}>
+    <Suspense
+      fallback={
+        <div className="p-8">Loading attendee management...</div>
+      }
+    >
       <AttendeesPageContent
         id={id}
         error={query.error}

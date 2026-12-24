@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -6,6 +7,8 @@ import {
   assignEventAdmin,
   removeEventAdmin,
 } from "./actions";
+
+export const instant = false;
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -122,7 +125,10 @@ export default async function EventAdminsPage({
             Only active platform accounts are available for assignment.
           </p>
 
-          <form action={assignEventAdmin} className="mt-5 flex flex-col gap-3 sm:flex-row">
+          <form
+            action={assignEventAdmin}
+            className="mt-5 flex flex-col gap-3 sm:flex-row"
+          >
             <input type="hidden" name="event_id" value={id} />
 
             <select

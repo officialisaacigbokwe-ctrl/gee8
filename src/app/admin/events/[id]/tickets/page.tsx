@@ -6,6 +6,8 @@ import { getEventAdminContext } from "@/lib/events/get-event-admin-context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cancelTicket } from "./actions";
 
+export const instant = false;
+
 const messages: Record<string, string> = {
   ticket_not_found: "Ticket not found.",
   already_checked_in: "A checked-in ticket cannot be cancelled.",
@@ -48,9 +50,15 @@ async function TicketsContent({
     .order("issued_at", { ascending: false });
 
   const ticketList = tickets || [];
-  const issued = ticketList.filter((ticket) => ticket.status === "issued").length;
-  const checkedIn = ticketList.filter((ticket) => ticket.status === "checked_in").length;
-  const cancelledCount = ticketList.filter((ticket) => ticket.status === "cancelled").length;
+  const issued = ticketList.filter(
+    (ticket) => ticket.status === "issued"
+  ).length;
+  const checkedIn = ticketList.filter(
+    (ticket) => ticket.status === "checked_in"
+  ).length;
+  const cancelledCount = ticketList.filter(
+    (ticket) => ticket.status === "cancelled"
+  ).length;
 
   return (
     <main className="min-h-screen bg-[#f7f6f4] px-4 py-8 text-[#242424] sm:px-6">
@@ -89,7 +97,10 @@ async function TicketsContent({
             { label: "Checked in", value: checkedIn },
             { label: "Cancelled", value: cancelledCount },
           ].map((item) => (
-            <div key={item.label} className="rounded-2xl border border-black/5 bg-white p-5">
+            <div
+              key={item.label}
+              className="rounded-2xl border border-black/5 bg-white p-5"
+            >
               <p className="text-sm text-gray-500">{item.label}</p>
               <p className="mt-2 text-3xl font-bold">{item.value}</p>
             </div>
@@ -148,14 +159,24 @@ async function TicketsContent({
                       </td>
                       <td className="px-5 py-4 text-gray-500">
                         {ticket.issued_at
-                          ? new Date(ticket.issued_at).toLocaleDateString("en-NG")
+                          ? new Date(ticket.issued_at).toLocaleDateString(
+                              "en-NG"
+                            )
                           : "—"}
                       </td>
                       <td className="px-5 py-4 text-right">
                         {ticket.status === "issued" ? (
                           <form action={cancelTicket}>
-                            <input type="hidden" name="event_id" value={id} />
-                            <input type="hidden" name="ticket_id" value={ticket.id} />
+                            <input
+                              type="hidden"
+                              name="event_id"
+                              value={id}
+                            />
+                            <input
+                              type="hidden"
+                              name="ticket_id"
+                              value={ticket.id}
+                            />
                             <button
                               type="submit"
                               className="font-semibold text-red-600 hover:underline"

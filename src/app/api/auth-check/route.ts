@@ -2,7 +2,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
-
 export async function GET() {
   const supabase = await createClient();
 
@@ -12,7 +11,8 @@ export async function GET() {
     authenticated: Boolean(data.user),
     userFound: Boolean(data.user?.id),
     error: error?.message ?? null,
-    projectReference: process.env.NEXT_PUBLIC_SUPABASE_URL
-      ?.match(/^https:\/\/([^.]+)\.supabase\.co$/)?.[1] ?? null,
+    projectReference:
+      process.env.NEXT_PUBLIC_SUPABASE_URL
+        ?.match(/^https:\/\/([^.]+)\.supabase\.co$/)?.[1] ?? null,
   });
 }

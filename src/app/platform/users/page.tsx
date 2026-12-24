@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { updateAccountStatus } from "./actions";
 
+export const instant = false;
+
 const statusStyles: Record<string, string> = {
   pending: "bg-amber-50 text-amber-800",
   active: "bg-green-50 text-green-800",
