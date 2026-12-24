@@ -7,16 +7,16 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { updateAttendee, deleteAttendee } from "../manage-actions";
 
 async function EditAttendeeContent({
-  eventId,
-  attendeeId,
+  params,
 }: {
-  eventId: string;
-  attendeeId: string;
+  params: Promise<{ id: string; attendeeId: string }>;
 }) {
+  const { id: eventId, attendeeId } = await params;
+
   const context = await getEventAdminContext(eventId);
 
   if (!context.ok) {
-    if (context.status === "unauthenticated") redirect("/auth/login");
+    if (context.status === "unauthenticated") redirect("/login");
     if (context.status === "invalid") notFound();
     redirect("/admin");
   }
@@ -140,16 +140,14 @@ async function EditAttendeeContent({
   );
 }
 
-export default async function EditAttendeePage({
+export default function EditAttendeePage({
   params,
 }: {
   params: Promise<{ id: string; attendeeId: string }>;
 }) {
-  const { id, attendeeId } = await params;
-
   return (
     <Suspense fallback={<div className="p-8">Loading attendee...</div>}>
-      <EditAttendeeContent eventId={id} attendeeId={attendeeId} />
+      <EditAttendeeContent params={params} />
     </Suspense>
   );
 }

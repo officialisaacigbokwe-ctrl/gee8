@@ -8,13 +8,18 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import RegistrationForm from "./RegistrationForm";
 
 async function PublicEventContent({
-  slug,
-  error,
+  params,
+  searchParams,
 }: {
-  slug: string;
-  error?: string;
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
   await io();
+
+  const [{ slug }, query] = await Promise.all([
+    params,
+    searchParams,
+  ]);
 
   const supabase = createAdminClient();
 
@@ -36,10 +41,7 @@ async function PublicEventContent({
           <span className="text-xl font-bold">
             Gee<span className="text-[#e76b24]">8</span>
           </span>
-
-          <span className="text-xs text-gray-500">
-            Event registration
-          </span>
+          <span className="text-xs text-gray-500">Event registration</span>
         </div>
       </header>
 
@@ -118,7 +120,7 @@ async function PublicEventContent({
           <RegistrationForm
             eventId={event.id}
             eventSlug={event.slug}
-            error={error}
+            error={query.error}
           />
         </div>
 
@@ -130,18 +132,13 @@ async function PublicEventContent({
   );
 }
 
-export default async function PublicEventPage({
+export default function PublicEventPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
-  const [{ slug }, query] = await Promise.all([
-    params,
-    searchParams,
-  ]);
-
   return (
     <Suspense
       fallback={
@@ -151,8 +148,8 @@ export default async function PublicEventPage({
       }
     >
       <PublicEventContent
-        slug={slug}
-        error={query.error}
+        params={params}
+        searchParams={searchParams}
       />
     </Suspense>
   );

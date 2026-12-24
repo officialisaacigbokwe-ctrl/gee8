@@ -1,5 +1,6 @@
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CalendarDays, MapPin, ArrowUpRight } from "lucide-react";
 
@@ -8,7 +9,7 @@ export const metadata = {
   description: "Explore upcoming events on Gee8.",
 };
 
-export default async function EventsPage() {
+async function EventsContent() {
   const supabase = createAdminClient();
 
   const { data: events, error } = await supabase
@@ -20,20 +21,7 @@ export default async function EventsPage() {
     .order("event_date", { ascending: true });
 
   return (
-    <main className="min-h-screen bg-[#f7f6f4] text-[#242424]">
-      <header className="border-b border-black/5 bg-white">
-        <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link href="/" className="text-2xl font-bold">
-            Gee<span className="text-[#e76b24]">8</span>
-          </Link>
-          <div className="flex gap-6 text-sm font-medium">
-            <Link href="/" className="hover:text-[#e76b24]">Home</Link>
-            <Link href="/events" className="text-[#e76b24]">Events</Link>
-            <Link href="/about" className="hover:text-[#e76b24]">About</Link>
-          </div>
-        </nav>
-      </header>
-
+    <>
       <section className="bg-[#242424] px-6 py-20 text-white">
         <div className="mx-auto max-w-7xl">
           <p className="text-sm font-semibold uppercase tracking-[0.25em] text-orange-400">
@@ -117,6 +105,7 @@ export default async function EventsPage() {
                           : ""}
                       </p>
                     )}
+
                     {event.venue && (
                       <p className="flex items-center gap-2">
                         <MapPin size={16} />
@@ -137,6 +126,34 @@ export default async function EventsPage() {
           </div>
         )}
       </section>
+    </>
+  );
+}
+
+export default function EventsPage() {
+  return (
+    <main className="min-h-screen bg-[#f7f6f4] text-[#242424]">
+      <header className="border-b border-black/5 bg-white">
+        <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+          <Link href="/" className="text-2xl font-bold">
+            Gee<span className="text-[#e76b24]">8</span>
+          </Link>
+
+          <div className="flex gap-6 text-sm font-medium">
+            <Link href="/" className="hover:text-[#e76b24]">Home</Link>
+            <Link href="/events" className="text-[#e76b24]">Events</Link>
+            <Link href="/about" className="hover:text-[#e76b24]">About</Link>
+          </div>
+        </nav>
+      </header>
+
+      <Suspense fallback={
+        <div className="mx-auto max-w-7xl px-6 py-20">
+          Loading published events...
+        </div>
+      }>
+        <EventsContent />
+      </Suspense>
 
       <footer className="bg-[#242424] px-6 py-8 text-center text-sm text-gray-400">
         © 2026 Gee8. All rights reserved.

@@ -14,16 +14,21 @@ const messages: Record<string, string> = {
 };
 
 async function AddAttendeeContent({
-  id,
-  error,
+  params,
+  searchParams,
 }: {
-  id: string;
-  error?: string;
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
+  const [{ id }, query] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+
   const context = await getEventAdminContext(id);
 
   if (!context.ok) {
-    if (context.status === "unauthenticated") redirect("/auth/login");
+    if (context.status === "unauthenticated") redirect("/login");
     if (context.status === "invalid") notFound();
     redirect("/admin");
   }
@@ -52,9 +57,9 @@ async function AddAttendeeContent({
             their claim code to register and receive their ticket.
           </p>
 
-          {error && (
+          {query.error && (
             <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              {messages[error] || "Something went wrong. Please try again."}
+              {messages[query.error] || "Something went wrong. Please try again."}
             </div>
           )}
 
@@ -114,18 +119,19 @@ async function AddAttendeeContent({
   );
 }
 
-export default async function AddAttendeePage({
+export default function AddAttendeePage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string }>;
 }) {
-  const [{ id }, query] = await Promise.all([params, searchParams]);
-
   return (
     <Suspense fallback={<div className="p-8">Loading attendee form...</div>}>
-      <AddAttendeeContent id={id} error={query.error} />
+      <AddAttendeeContent
+        params={params}
+        searchParams={searchParams}
+      />
     </Suspense>
   );
 }
