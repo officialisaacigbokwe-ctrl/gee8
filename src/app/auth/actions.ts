@@ -37,6 +37,7 @@ export async function signUp(formData: FormData) {
   });
 
   if (error) {
+    console.error("Gee8 signup error:", error.message);
     redirect("/signup?error=signup_failed");
   }
 
@@ -49,13 +50,29 @@ export async function signIn(formData: FormData) {
   const email = String(formData.get("email") || "").trim().toLowerCase();
   const password = String(formData.get("password") || "");
 
-  const { error } = await supabase.auth.signInWithPassword({
+  if (!email || !password) {
+    redirect("/login?error=invalid_credentials");
+  }
+
+  const { error: signInError } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
 
-  if (error) {
+  if (signInError) {
+    console.error("Gee8 sign-in error:", signInError.message);
     redirect("/login?error=invalid_credentials");
+  }
+
+  // Verify that the session was actually established.
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    console.error("Gee8 session verification failed:", userError?.message);
+    redirect("/login?error=session_failed");
   }
 
   redirect("/admin");
@@ -63,6 +80,8 @@ export async function signIn(formData: FormData) {
 
 export async function signOut() {
   const supabase = await createClient();
+
   await supabase.auth.signOut();
+
   redirect("/login");
 }
