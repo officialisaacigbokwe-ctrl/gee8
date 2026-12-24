@@ -1,33 +1,16 @@
+
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { getEventAdminContext } from "@/lib/events/get-event-admin-context";
 
 export async function checkInTicket(
   eventId: string,
   ticketToken: string
 ) {
-  const supabase = await createClient();
+  const uuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return {
-      success: false,
-      status: "unauthenticated",
-      message: "Please sign in before scanning tickets.",
-    };
-  }
-
-  if (
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      eventId
-    ) ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      ticketToken
-    )
-  ) {
+  if (!uuidPattern.test(eventId) || !uuidPattern.test(ticketToken)) {
     return {
       success: false,
       status: "invalid",
@@ -35,16 +18,31 @@ export async function checkInTicket(
     };
   }
 
-  const { data, error } = await supabase.rpc("check_in_ticket", {
-    p_event_id: eventId,
-    p_ticket_token: ticketToken,
-  });
+  const context = await getEventAdminContext(eventId);
+
+  if (!context.ok) {
+    return {
+      success: false,
+      status: context.status,
+      message: context.message,
+    };
+  }
+
+  const { data, error } = await context.supabase.rpc(
+    "check_in_ticket",
+    {
+      p_event_id: eventId,
+      p_ticket_token: ticketToken,
+    }
+  );
 
   if (error) {
+    console.error("Ticket check-in failed:", error.message);
+
     return {
       success: false,
       status: "error",
-      message: error.message,
+      message: "Unable to verify this ticket. Please try again.",
     };
   }
 

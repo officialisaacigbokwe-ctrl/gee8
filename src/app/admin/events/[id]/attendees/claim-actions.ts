@@ -1,23 +1,19 @@
 
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { getEventAdminContext } from "@/lib/events/get-event-admin-context";
 
 export async function generateClaimCodes(eventId: string) {
-  const supabase = await createClient();
+  const context = await getEventAdminContext(eventId);
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  if (!context.ok) {
     return {
       success: false,
-      message: "Please sign in again.",
+      message: context.message,
     };
   }
 
-  const { data, error } = await supabase.rpc(
+  const { data, error } = await context.supabase.rpc(
     "issue_attendee_claim_codes",
     {
       p_event_id: eventId,
@@ -25,9 +21,11 @@ export async function generateClaimCodes(eventId: string) {
   );
 
   if (error) {
+    console.error("Claim-code generation failed:", error.message);
+
     return {
       success: false,
-      message: error.message,
+      message: "Unable to generate claim codes. Please try again.",
     };
   }
 

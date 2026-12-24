@@ -1,21 +1,29 @@
+
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getEventAdminContext } from "@/lib/events/get-event-admin-context";
+import { createAdminClient } from "@/lib/supabase/admin";
 import ScanTicket from "./ScanTicket";
 
 async function ScannerContent({ id }: { id: string }) {
-  const supabase = await createClient();
+  const context = await getEventAdminContext(id);
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  if (!context.ok) {
+    if (context.status === "unauthenticated") {
+      redirect("/auth/login");
+    }
 
-  if (!user) {
-    redirect("/auth/login");
+    if (context.status === "inactive") {
+      redirect("/admin");
+    }
+
+    notFound();
   }
 
-  const { data: event, error } = await supabase
+  const admin = createAdminClient();
+
+  const { data: event, error } = await admin
     .from("events")
     .select("id, name")
     .eq("id", id)
@@ -44,9 +52,7 @@ async function ScannerContent({ id }: { id: string }) {
             Ticket scanner
           </h1>
 
-          <p className="mt-2 text-gray-600">
-            {event.name}
-          </p>
+          <p className="mt-2 text-gray-600">{event.name}</p>
         </div>
 
         <ScanTicket eventId={event.id} />
