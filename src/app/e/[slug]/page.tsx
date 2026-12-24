@@ -25,23 +25,39 @@ async function PublicEventContent({
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select(
-      "id, name, slug, description, banner_url, event_logo_url, organisation_logo_url, event_date, start_time, end_time, venue, primary_color, secondary_color, status"
-    )
+    .select("*")
     .eq("slug", slug)
     .eq("status", "published")
     .maybeSingle();
 
-  if (eventError || !event) notFound();
+  if (eventError) {
+    console.error("Gee8 public event lookup failed:", {
+      slug,
+      message: eventError.message,
+      code: eventError.code,
+      details: eventError.details,
+    });
+
+    throw new Error(
+      `Unable to load this event. Database error: ${eventError.message}`
+    );
+  }
+
+  if (!event) {
+    notFound();
+  }
 
   return (
     <main className="min-h-screen bg-[#f7f6f4] text-[#242424]">
       <header className="border-b border-gray-200 bg-white px-5 py-4">
         <div className="mx-auto flex max-w-5xl items-center justify-between">
-          <span className="text-xl font-bold">
+          <a href="/" className="text-xl font-bold">
             Gee<span className="text-[#e76b24]">8</span>
+          </a>
+
+          <span className="text-xs text-gray-500">
+            Event registration
           </span>
-          <span className="text-xs text-gray-500">Event registration</span>
         </div>
       </header>
 
@@ -67,7 +83,7 @@ async function PublicEventContent({
 
           <p
             className="mb-3 text-sm font-bold uppercase tracking-widest"
-            style={{ color: event.primary_color }}
+            style={{ color: event.primary_color || "#e76b24" }}
           >
             You're invited
           </p>
