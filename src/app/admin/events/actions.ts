@@ -13,14 +13,17 @@ function value(formData: FormData, key: string) {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const IMAGE_FIELDS = [
+  { field: "banner_file", column: "banner_url" },
+  { field: "event_logo_file", column: "event_logo_url" },
+  { field: "organisation_logo_file", column: "organisation_logo_url" },
+] as const;
+
 async function requireActiveAccount() {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/auth/login");
+  if (!user) redirect("/login");
 
   const { data: profile, error } = await supabase
     .from("profiles")
@@ -48,6 +51,62 @@ async function requireActiveAccount() {
   return { supabase, user };
 }
 
+async function uploadEventImages(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  eventId: string,
+  formData: FormData
+) {
+  const updates: Record<string, string> = {};
+
+  for (const item of IMAGE_FIELDS) {
+    const file = formData.get(item.field);
+
+    if (!(file instanceof File) || file.size === 0) continue;
+
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error("Each image must be 5 MB or smaller.");
+    }
+
+    const allowedTypes: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/gif": "gif",
+    };
+
+    const extension = allowedTypes[file.type];
+
+    if (!extension) {
+      throw new Error("Use a JPG, PNG, WEBP or GIF image.");
+    }
+
+    const path =
+      `${userId}/${eventId}/${item.column}-${crypto.randomUUID()}.${extension}`;
+
+    const { error } = await supabase.storage
+      .from("gee8-event-media")
+      .upload(path, file, {
+        contentType: file.type,
+        cacheControl: "3600",
+        upsert: false,
+      });
+
+    if (error) {
+      console.error("Gee8 image upload error:", error);
+      throw new Error("An image could not be uploaded. Please try again.");
+    }
+
+    const { data } = supabase.storage
+      .from("gee8-event-media")
+      .getPublicUrl(path);
+
+    updates[item.column] = data.publicUrl;
+  }
+
+  return updates;
+}
+
 export async function createEvent(formData: FormData) {
   const { supabase, user } = await requireActiveAccount();
 
@@ -57,11 +116,8 @@ export async function createEvent(formData: FormData) {
     redirect("/admin/events/new?error=name_required");
   }
 
-  const slug = `${name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 80)}-${crypto.randomUUID().slice(0, 8)}`;
+  const slug =
+    `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80)}-${crypto.randomUUID().slice(0, 8)}`;
 
   const guestValue = Number(value(formData, "max_guests") || 2);
 
@@ -82,10 +138,6 @@ export async function createEvent(formData: FormData) {
       primary_color: value(formData, "primary_color") || "#C85A24",
       secondary_color: value(formData, "secondary_color") || "#202020",
       ticket_color: value(formData, "ticket_color") || "#FFFFFF",
-      banner_url: value(formData, "banner_url") || null,
-      event_logo_url: value(formData, "event_logo_url") || null,
-      organisation_logo_url:
-        value(formData, "organisation_logo_url") || null,
       status: "draft",
     })
     .select("id")
@@ -94,6 +146,33 @@ export async function createEvent(formData: FormData) {
   if (error || !data) {
     console.error("Gee8 create event error:", error);
     redirect("/admin/events/new?error=save_failed");
+  }
+
+  try {
+    const imageUpdates = await uploadEventImages(
+      supabase,
+      user.id,
+      data.id,
+      formData
+    );
+
+    if (Object.keys(imageUpdates).length) {
+      const { error: imageSaveError } = await supabase
+        .from("events")
+        .update(imageUpdates)
+        .eq("id", data.id);
+
+      if (imageSaveError) {
+        throw new Error("Images uploaded but could not be attached to the event.");
+      }
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Image upload failed.";
+
+    redirect(
+      `/admin/events/${data.id}/edit?error=${encodeURIComponent(message)}`
+    );
   }
 
   revalidatePath("/admin");
@@ -110,7 +189,7 @@ export async function updateEvent(formData: FormData) {
   const context = await getEventAdminContext(id);
 
   if (!context.ok) {
-    if (context.status === "unauthenticated") redirect("/auth/login");
+    if (context.status === "unauthenticated") redirect("/login");
     redirect("/admin");
   }
 
@@ -122,27 +201,43 @@ export async function updateEvent(formData: FormData) {
 
   const guestValue = Number(value(formData, "max_guests") || 0);
 
+  const update: Record<string, string | number | null> = {
+    name,
+    description: value(formData, "description") || null,
+    event_date: value(formData, "event_date") || null,
+    start_time: value(formData, "start_time") || null,
+    end_time: value(formData, "end_time") || null,
+    venue: value(formData, "venue") || null,
+    max_guests: Number.isFinite(guestValue)
+      ? Math.max(0, Math.min(100, guestValue))
+      : 0,
+    primary_color: value(formData, "primary_color") || "#C85A24",
+    secondary_color: value(formData, "secondary_color") || "#202020",
+    ticket_color: value(formData, "ticket_color") || "#FFFFFF",
+    updated_at: new Date().toISOString(),
+  };
+
+  try {
+    const imageUpdates = await uploadEventImages(
+      context.supabase,
+      context.user.id,
+      id,
+      formData
+    );
+
+    Object.assign(update, imageUpdates);
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Image upload failed.";
+
+    redirect(
+      `/admin/events/${id}/edit?error=${encodeURIComponent(message)}`
+    );
+  }
+
   const { error } = await context.supabase
     .from("events")
-    .update({
-      name,
-      description: value(formData, "description") || null,
-      event_date: value(formData, "event_date") || null,
-      start_time: value(formData, "start_time") || null,
-      end_time: value(formData, "end_time") || null,
-      venue: value(formData, "venue") || null,
-      max_guests: Number.isFinite(guestValue)
-        ? Math.max(0, Math.min(100, guestValue))
-        : 0,
-      primary_color: value(formData, "primary_color") || "#C85A24",
-      secondary_color: value(formData, "secondary_color") || "#202020",
-      ticket_color: value(formData, "ticket_color") || "#FFFFFF",
-      banner_url: value(formData, "banner_url") || null,
-      event_logo_url: value(formData, "event_logo_url") || null,
-      organisation_logo_url:
-        value(formData, "organisation_logo_url") || null,
-      updated_at: new Date().toISOString(),
-    })
+    .update(update)
     .eq("id", id);
 
   if (error) {
@@ -170,7 +265,7 @@ export async function updateEventStatus(formData: FormData) {
   const context = await getEventAdminContext(id);
 
   if (!context.ok) {
-    if (context.status === "unauthenticated") redirect("/auth/login");
+    if (context.status === "unauthenticated") redirect("/login");
     redirect("/admin");
   }
 
