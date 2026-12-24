@@ -2,8 +2,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getEventAdminContext } from "@/lib/events/get-event-admin-context";
 
 export async function addAttendee(formData: FormData) {
   const eventId = String(formData.get("event_id") || "").trim();
@@ -17,11 +17,9 @@ export async function addAttendee(formData: FormData) {
     redirect(`${basePath}/add?error=${encodeURIComponent(reason)}`);
   }
 
-  if (
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(eventId) ||
-    !fullName ||
-    !email
-  ) {
+  if (!fullName || !email) fail("missing_fields");
+
+  if (fullName.length > 150 || email.length > 254) {
     fail("missing_fields");
   }
 
@@ -29,19 +27,10 @@ export async function addAttendee(formData: FormData) {
     fail("invalid_email");
   }
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const context = await getEventAdminContext(eventId);
 
-  if (!user) {
-    redirect("/login");
-  }
-
-  const { data: isAdmin, error: permissionError } = await supabase.rpc(
-    "is_event_admin",
-    { target_event: eventId }
-  );
-
-  if (permissionError || !isAdmin) {
+  if (!context.ok) {
+    if (context.status === "unauthenticated") redirect("/auth/login");
     redirect("/admin");
   }
 
@@ -54,24 +43,17 @@ export async function addAttendee(formData: FormData) {
     .ilike("email", email)
     .maybeSingle();
 
-  if (lookupError) {
-    fail("lookup_failed");
-  }
+  if (lookupError) fail("lookup_failed");
+  if (existing) fail("already_exists");
 
-  if (existing) {
-    fail("already_exists");
-  }
-
-  const { error } = await admin
-    .from("approved_attendees")
-    .insert({
-      event_id: eventId,
-      full_name: fullName,
-      email,
-      phone: phone || null,
-      claim_code_hash: null,
-      claimed_at: null,
-    });
+  const { error } = await admin.from("approved_attendees").insert({
+    event_id: eventId,
+    full_name: fullName,
+    email,
+    phone: phone || null,
+    claim_code_hash: null,
+    claimed_at: null,
+  });
 
   if (error) {
     console.error("Add attendee error:", error);

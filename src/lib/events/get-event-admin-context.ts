@@ -9,7 +9,18 @@ const PLATFORM_ROLES = [
   "analyst",
 ];
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function getEventAdminContext(eventId: string) {
+  if (!UUID_PATTERN.test(eventId)) {
+    return {
+      ok: false as const,
+      status: "invalid",
+      message: "Invalid event.",
+    };
+  }
+
   const supabase = await createClient();
 
   const {
@@ -43,26 +54,11 @@ export async function getEventAdminContext(eventId: string) {
     profile.platform_role ?? ""
   );
 
-  if (
-    profile.account_status !== "active" &&
-    !isPlatformStaff
-  ) {
+  if (profile.account_status !== "active" && !isPlatformStaff) {
     return {
       ok: false as const,
       status: "inactive",
       message: "Your account is not currently active.",
-    };
-  }
-
-  if (
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      eventId
-    )
-  ) {
-    return {
-      ok: false as const,
-      status: "invalid",
-      message: "Invalid event.",
     };
   }
 

@@ -2,7 +2,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getEventAdminContext } from "@/lib/events/get-event-admin-context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { updateAttendee, deleteAttendee } from "../manage-actions";
 
@@ -13,16 +13,13 @@ async function EditAttendeeContent({
   eventId: string;
   attendeeId: string;
 }) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const context = await getEventAdminContext(eventId);
 
-  if (!user) redirect("/login");
-
-  const { data: allowed } = await supabase.rpc("is_event_admin", {
-    target_event: eventId,
-  });
-
-  if (!allowed) redirect("/admin");
+  if (!context.ok) {
+    if (context.status === "unauthenticated") redirect("/auth/login");
+    if (context.status === "invalid") notFound();
+    redirect("/admin");
+  }
 
   const admin = createAdminClient();
 

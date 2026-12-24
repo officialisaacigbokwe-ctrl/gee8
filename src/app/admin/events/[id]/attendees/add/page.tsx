@@ -1,8 +1,8 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { notFound, redirect } from "next/navigation";
+import { getEventAdminContext } from "@/lib/events/get-event-admin-context";
 import { addAttendee } from "./actions";
 
 const messages: Record<string, string> = {
@@ -20,16 +20,13 @@ async function AddAttendeeContent({
   id: string;
   error?: string;
 }) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const context = await getEventAdminContext(id);
 
-  if (!user) redirect("/login");
-
-  const { data: isAdmin } = await supabase.rpc("is_event_admin", {
-    target_event: id,
-  });
-
-  if (!isAdmin) redirect("/admin");
+  if (!context.ok) {
+    if (context.status === "unauthenticated") redirect("/auth/login");
+    if (context.status === "invalid") notFound();
+    redirect("/admin");
+  }
 
   return (
     <main className="min-h-screen bg-[#f7f6f4] px-5 py-10 text-[#242424]">
