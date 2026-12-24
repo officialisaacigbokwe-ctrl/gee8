@@ -21,7 +21,9 @@ const IMAGE_FIELDS = [
 
 async function requireActiveAccount() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) redirect("/login");
 
@@ -138,7 +140,7 @@ export async function createEvent(formData: FormData) {
       primary_color: value(formData, "primary_color") || "#C85A24",
       secondary_color: value(formData, "secondary_color") || "#202020",
       ticket_color: value(formData, "ticket_color") || "#FFFFFF",
-      status: "draft",
+      status: "published",
     })
     .select("id")
     .single();
@@ -177,6 +179,8 @@ export async function createEvent(formData: FormData) {
 
   revalidatePath("/admin");
   revalidatePath("/admin/events");
+  revalidatePath("/events");
+  revalidatePath(`/e/${slug}`);
 
   redirect(`/admin/events/${data.id}?created=1`);
 }
@@ -248,6 +252,7 @@ export async function updateEvent(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/admin/events");
   revalidatePath(`/admin/events/${id}`);
+  revalidatePath("/events");
 
   redirect(`/admin/events/${id}?updated=1`);
 }
@@ -269,6 +274,12 @@ export async function updateEventStatus(formData: FormData) {
     redirect("/admin");
   }
 
+  const { data: event } = await context.supabase
+    .from("events")
+    .select("slug")
+    .eq("id", id)
+    .maybeSingle();
+
   const { error } = await context.supabase
     .from("events")
     .update({
@@ -285,6 +296,11 @@ export async function updateEventStatus(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/admin/events");
   revalidatePath(`/admin/events/${id}`);
+  revalidatePath("/events");
+
+  if (event?.slug) {
+    revalidatePath(`/e/${event.slug}`);
+  }
 
   redirect(`/admin/events/${id}?status_updated=1`);
 }
