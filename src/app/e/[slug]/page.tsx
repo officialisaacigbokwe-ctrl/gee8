@@ -7,28 +7,71 @@ import { CalendarDays, Clock, MapPin } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import RegistrationForm from "./RegistrationForm";
 
-async function PublicEventContent({
-  params,
-  searchParams,
-}: {
+type PageProps = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ error?: string }>;
-}) {
+};
+
+function EventLoadError() {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#f7f6f4] px-5 py-12 text-[#242424]">
+      <section className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+        <h1 className="text-2xl font-bold">
+          Event temporarily unavailable
+        </h1>
+        <p className="mt-3 text-sm leading-6 text-gray-600">
+          We could not load this event right now. Please refresh the page
+          shortly. Your registration has not been submitted.
+        </p>
+        <p className="mt-5 rounded-lg bg-gray-50 p-3 font-mono text-xs text-gray-500">
+          GEE8_PUBLIC_EVENT_LOAD_FAILED
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-6 rounded-lg bg-[#e76b24] px-6 py-3 text-sm font-bold text-white hover:bg-[#cf5b1b]"
+        >
+          Try again
+        </button>
+      </section>
+    </main>
+  );
+}
+
+async function PublicEventContent({ params, searchParams }: PageProps) {
   await io();
 
-  const [{ slug }, query] = await Promise.all([
-    params,
-    searchParams,
-  ]);
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
 
-  const supabase = createAdminClient();
+  let supabase;
 
-  const { data: event, error: eventError } = await supabase
-    .from("events")
-    .select("*")
-    .eq("slug", slug)
-    .eq("status", "published")
-    .maybeSingle();
+  try {
+    supabase = createAdminClient();
+  } catch (error) {
+    console.error("Gee8 public event: Supabase client initialization failed.", error);
+    return <EventLoadError />;
+  }
+
+  let event;
+  let eventError;
+
+  try {
+    const result = await supabase
+      .from("events")
+      .select("*")
+      .eq("slug", slug)
+      .eq("status", "published")
+      .maybeSingle();
+
+    event = result.data;
+    eventError = result.error;
+  } catch (error) {
+    console.error("Gee8 public event: Unexpected database request failure.", {
+      slug,
+      error,
+    });
+    return <EventLoadError />;
+  }
 
   if (eventError) {
     console.error("Gee8 public event lookup failed:", {
@@ -36,11 +79,10 @@ async function PublicEventContent({
       message: eventError.message,
       code: eventError.code,
       details: eventError.details,
+      hint: eventError.hint,
     });
 
-    throw new Error(
-      `Unable to load this event. Database error: ${eventError.message}`
-    );
+    return <EventLoadError />;
   }
 
   if (!event) {
@@ -54,10 +96,7 @@ async function PublicEventContent({
           <a href="/" className="text-xl font-bold">
             Gee<span className="text-[#e76b24]">8</span>
           </a>
-
-          <span className="text-xs text-gray-500">
-            Event registration
-          </span>
+          <span className="text-xs text-gray-500">Event registration</span>
         </div>
       </header>
 
@@ -88,9 +127,7 @@ async function PublicEventContent({
             You're invited
           </p>
 
-          <h1 className="text-3xl font-bold sm:text-5xl">
-            {event.name}
-          </h1>
+          <h1 className="text-3xl font-bold sm:text-5xl">{event.name}</h1>
 
           {event.description && (
             <p className="mt-5 max-w-3xl whitespace-pre-wrap leading-7 text-gray-600">
@@ -148,13 +185,7 @@ async function PublicEventContent({
   );
 }
 
-export default function PublicEventPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ slug: string }>;
-  searchParams: Promise<{ error?: string }>;
-}) {
+export default function PublicEventPage(props: PageProps) {
   return (
     <Suspense
       fallback={
@@ -163,10 +194,7 @@ export default function PublicEventPage({
         </main>
       }
     >
-      <PublicEventContent
-        params={params}
-        searchParams={searchParams}
-      />
+      <PublicEventContent {...props} />
     </Suspense>
   );
 }
