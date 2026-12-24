@@ -121,6 +121,13 @@ async function EventContent({
          View reports
         </Link>
 
+        <Link
+  href={`/admin/events/${id}/tickets`}
+  className="rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-700"
+>
+  Manage tickets
+</Link>
+
 
 
         <ShareEventLink slug={event.slug} />
@@ -239,10 +246,10 @@ async function EventContent({
               (status) => (
                 <form action={updateEventStatus} key={status}>
                   <input
-                    type="hidden"
-                    name="id"
-                    value={event.id}
-                  />
+  type="hidden"
+  name="event_id"
+  value={event.id}
+/>
 
                   <input
                     type="hidden"
