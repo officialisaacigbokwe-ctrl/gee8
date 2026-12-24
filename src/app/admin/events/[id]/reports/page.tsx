@@ -2,7 +2,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getEventAdminContext } from "@/lib/events/get-event-admin-context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import ExportReport from "./ExportReport";
 
@@ -18,30 +18,29 @@ type Ticket = {
 };
 
 async function ReportsContent({ id }: { id: string }) {
-  const supabase = await createClient();
+  const context = await getEventAdminContext(id);
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  if (!context.ok) {
+    if (context.status === "unauthenticated") {
+      redirect("/auth/login");
+    }
 
-  if (!user) redirect("/auth/login");
+    if (context.status === "inactive") {
+      redirect("/admin");
+    }
 
-  const { data: authorised } = await supabase.rpc(
-    "is_event_admin",
-    { target_event: id }
-  );
-
-  if (!authorised) notFound();
+    notFound();
+  }
 
   const admin = createAdminClient();
 
-  const { data: event } = await admin
+  const { data: event, error: eventError } = await admin
     .from("events")
     .select("id, name, event_date, venue")
     .eq("id", id)
     .maybeSingle();
 
-  if (!event) notFound();
+  if (eventError || !event) notFound();
 
   const { data: ticketData, error: ticketError } = await admin
     .from("tickets")
@@ -52,6 +51,7 @@ async function ReportsContent({ id }: { id: string }) {
     .order("issued_at", { ascending: false });
 
   if (ticketError) {
+    console.error("Ticket report loading error:", ticketError);
     throw new Error("Unable to load event ticket reports.");
   }
 
@@ -98,22 +98,20 @@ async function ReportsContent({ id }: { id: string }) {
 
             {event.event_date && (
               <p className="mt-1 text-sm text-gray-500">
-                {new Date(
-                  `${event.event_date}T00:00:00`
-                ).toLocaleDateString("en-NG", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
+                {new Date(`${event.event_date}T00:00:00`).toLocaleDateString(
+                  "en-NG",
+                  {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  }
+                )}
                 {event.venue ? ` · ${event.venue}` : ""}
               </p>
             )}
           </div>
 
-          <ExportReport
-            tickets={tickets}
-            eventName={event.name}
-          />
+          <ExportReport tickets={tickets} eventName={event.name} />
         </div>
 
         <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -132,7 +130,7 @@ async function ReportsContent({ id }: { id: string }) {
                 Attendance progress
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Check-ins compared with all issued and cancelled tickets.
+                Check-ins compared with all ticket records.
               </p>
             </div>
 
@@ -187,9 +185,7 @@ async function ReportsContent({ id }: { id: string }) {
                         #{ticket.ticket_number}
                       </td>
 
-                      <td className="px-5 py-4">
-                        {ticket.full_name}
-                      </td>
+                      <td className="px-5 py-4">{ticket.full_name}</td>
 
                       <td className="px-5 py-4 text-gray-500">
                         <div>{ticket.email || "—"}</div>

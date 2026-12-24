@@ -1,8 +1,8 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
-import { redirect, notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { notFound, redirect } from "next/navigation";
+import { getEventAdminContext } from "@/lib/events/get-event-admin-context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import AttendeeImport from "./AttendeeImport";
 import ClaimCodeExport from "./ClaimCodeExport";
@@ -34,20 +34,19 @@ async function AttendeesPageContent({
   updated?: string;
   deleted?: string;
 }) {
-  const supabase = await createClient();
+  const context = await getEventAdminContext(id);
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  if (!context.ok) {
+    if (context.status === "unauthenticated") {
+      redirect("/auth/login");
+    }
 
-  if (!user) redirect("/login");
+    if (context.status === "inactive") {
+      redirect("/admin");
+    }
 
-  const { data: isAdmin, error: permissionError } = await supabase.rpc(
-    "is_event_admin",
-    { target_event: id }
-  );
-
-  if (permissionError || !isAdmin) redirect("/admin");
+    notFound();
+  }
 
   const admin = createAdminClient();
 
@@ -77,8 +76,6 @@ async function AttendeesPageContent({
   return (
     <main className="min-h-screen bg-[#f7f6f4] px-4 py-8 text-[#242424] sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-
-        {/* Navigation */}
         <Link
           href={`/admin/events/${id}`}
           className="text-sm font-medium text-[#976d4b] hover:underline"
@@ -86,7 +83,6 @@ async function AttendeesPageContent({
           ← Back to event
         </Link>
 
-        {/* Header */}
         <div className="mt-7 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <p className="text-sm font-semibold uppercase tracking-wider text-[#e76b24]">
@@ -119,7 +115,6 @@ async function AttendeesPageContent({
           </div>
         </div>
 
-        {/* Feedback */}
         {error && (
           <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             {errorMessages[error] || "Something went wrong. Please try again."}
@@ -144,7 +139,6 @@ async function AttendeesPageContent({
           </div>
         )}
 
-        {/* Statistics */}
         <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-black/5 bg-white p-5">
             <p className="text-sm text-gray-500">Total approved</p>
@@ -166,7 +160,6 @@ async function AttendeesPageContent({
           </div>
         </div>
 
-        {/* Import */}
         <section className="mt-8 rounded-2xl border border-black/5 bg-white p-5 sm:p-7">
           <h2 className="text-xl font-bold">Import attendees</h2>
           <p className="mt-2 text-sm text-gray-600">
@@ -178,7 +171,6 @@ async function AttendeesPageContent({
           </div>
         </section>
 
-        {/* Claim codes */}
         <section className="mt-6 rounded-2xl border border-black/5 bg-white p-5 sm:p-7">
           <h2 className="text-xl font-bold">Registration claim codes</h2>
           <p className="mt-2 text-sm text-gray-600">
@@ -191,7 +183,6 @@ async function AttendeesPageContent({
           </div>
         </section>
 
-        {/* Attendee directory */}
         <section className="mt-8 overflow-hidden rounded-2xl border border-black/5 bg-white">
           <div className="flex flex-col justify-between gap-3 border-b border-gray-100 p-5 sm:flex-row sm:items-center sm:p-6">
             <div>
@@ -224,7 +215,6 @@ async function AttendeesPageContent({
             </div>
           ) : (
             <>
-              {/* Desktop table */}
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-gray-50 text-gray-500">
@@ -284,7 +274,6 @@ async function AttendeesPageContent({
                 </table>
               </div>
 
-              {/* Mobile attendee cards */}
               <div className="divide-y divide-gray-100 md:hidden">
                 {attendeeList.map((attendee) => {
                   const isClaimed = Boolean(attendee.claimed_at);
