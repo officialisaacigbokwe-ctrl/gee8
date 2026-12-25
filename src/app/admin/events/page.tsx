@@ -10,6 +10,10 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { getManageableEvents } from "@/lib/events/get-manageable-events";
+import {
+  canCreateEvents,
+  EventCreationAccessNotice,
+} from "@/lib/events/event-creation-access";
 
 async function EventsContent({
   searchParams,
@@ -19,7 +23,8 @@ async function EventsContent({
   await io();
 
   const params = await searchParams;
- const { events, user } = await getManageableEvents();
+  const { events, user, profile } = await getManageableEvents();
+  const canCreate = canCreateEvents(profile);
 
   const filtered = events.filter((event) => {
     const matchesStatus =
@@ -66,14 +71,31 @@ async function EventsContent({
             </p>
           </div>
 
-          <Link
-            href="/admin/events/new"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#e76b24] px-5 py-3 font-semibold text-white"
-          >
-            <Plus size={19} />
-            Create event
-          </Link>
+          {canCreate ? (
+            <Link
+              href="/admin/events/new"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#e76b24] px-5 py-3 font-semibold text-white"
+            >
+              <Plus size={19} />
+              Create event
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-gray-300 px-5 py-3 font-semibold text-gray-600"
+            >
+              <Plus size={19} />
+              Event creation locked
+            </button>
+          )}
         </div>
+
+        {!canCreate && (
+          <div className="mt-6">
+            <EventCreationAccessNotice profile={profile} />
+          </div>
+        )}
 
         <form className="mt-8 grid gap-3 rounded-2xl border bg-white p-4 sm:grid-cols-[1fr_180px_auto]">
           <div className="flex items-center gap-2 rounded-lg border px-3">

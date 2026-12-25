@@ -14,6 +14,10 @@ import {
 } from "lucide-react";
 import { Suspense } from "react";
 import { io } from "next/cache";
+import {
+  canCreateEvents,
+  EventCreationAccessNotice,
+} from "@/lib/events/event-creation-access";
 
 async function Dashboard() {
   // Force this dashboard to render at request time.
@@ -33,7 +37,7 @@ async function Dashboard() {
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("full_name, platform_role")
+    .select("full_name, platform_role, account_status")
     .eq("id", user.id)
     .single();
 
@@ -49,6 +53,8 @@ async function Dashboard() {
       </main>
     );
   }
+
+  const canCreate = canCreateEvents(profile);
 
   const { data: events, error: eventsError } = await supabase
     .from("events")
@@ -141,14 +147,31 @@ async function Dashboard() {
             </p>
           </div>
 
-          <Link
-            href="/admin/events/new"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#e76b24] px-5 py-3 font-semibold text-white transition hover:bg-[#cf5818]"
-          >
-            <Plus size={19} />
-            Create event
-          </Link>
+          {canCreate ? (
+            <Link
+              href="/admin/events/new"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#e76b24] px-5 py-3 font-semibold text-white transition hover:bg-[#cf5818]"
+            >
+              <Plus size={19} />
+              Create event
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-gray-300 px-5 py-3 font-semibold text-gray-600"
+            >
+              <Plus size={19} />
+              Event creation locked
+            </button>
+          )}
         </div>
+
+        {!canCreate && (
+          <div className="mb-8">
+            <EventCreationAccessNotice profile={profile} />
+          </div>
+        )}
 
         {/* Dashboard statistics */}
         <section className="grid gap-4 md:grid-cols-3">
@@ -246,13 +269,15 @@ async function Dashboard() {
                 Create your first event to get started.
               </p>
 
-              <Link
-                href="/admin/events/new"
-                className="mt-5 inline-flex items-center gap-2 font-semibold text-[#d86625] hover:underline"
-              >
-                <Plus size={18} />
-                Create event
-              </Link>
+              {canCreate && (
+                <Link
+                  href="/admin/events/new"
+                  className="mt-5 inline-flex items-center gap-2 font-semibold text-[#d86625] hover:underline"
+                >
+                  <Plus size={18} />
+                  Create event
+                </Link>
+              )}
             </div>
           )}
         </section>

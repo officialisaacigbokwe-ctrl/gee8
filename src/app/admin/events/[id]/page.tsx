@@ -15,6 +15,10 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import ShareEventLink from "./ShareEventLink";
 import { updateEventStatus } from "../actions";
+import {
+  canCreateEvents,
+  EventCreationAccessNotice,
+} from "@/lib/events/event-creation-access";
 
 async function EventContent({
   id,
@@ -32,6 +36,12 @@ async function EventContent({
   } = await supabase.auth.getUser();
 
   if (!user) redirect("/login");
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("platform_role, account_status")
+    .eq("id", user.id)
+    .maybeSingle();
 
   const { data: event, error } = await supabase
     .from("events")
@@ -59,6 +69,12 @@ async function EventContent({
   return (
     <main className="min-h-screen bg-[#f7f6f4] px-5 py-10 text-[#242424]">
       <div className="mx-auto max-w-5xl">
+
+        {!canCreateEvents(profile) && (
+          <div className="mb-6">
+            <EventCreationAccessNotice profile={profile} />
+          </div>
+        )}
 
         <Link
           href="/admin/events"

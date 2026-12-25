@@ -31,8 +31,13 @@ export async function getManageableEvents() {
     "analyst",
   ].includes(profile.platform_role);
 
-  if (!isPlatformStaff && profile.account_status !== "active") {
-    redirect(`/admin?access=${profile.account_status || "pending"}`);
+  if (profile.account_status !== "active") {
+    return {
+      user,
+      profile,
+      events: [],
+      isPlatformStaff,
+    };
   }
 
   const { data: assignments, error: assignmentError } = await admin

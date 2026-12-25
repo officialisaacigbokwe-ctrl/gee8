@@ -2,8 +2,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
-import { createEvent } from "../actions";
+import { publishEvent, saveEventAsDraft } from "../actions";
 import { ArrowLeft } from "lucide-react";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import {
+  canCreateEvents,
+  EventCreationAccessNotice,
+} from "@/lib/events/event-creation-access";
 
 async function NewEventForm({
   searchParams,
@@ -12,6 +18,20 @@ async function NewEventForm({
 }) {
   await io();
   const params = await searchParams;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) redirect("/login");
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("platform_role, account_status")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const canCreate = canCreateEvents(profile);
 
   return (
     <main className="min-h-screen bg-[#f5f5f4] text-[#202020]">
@@ -33,11 +53,15 @@ async function NewEventForm({
         <h1 className="mt-5 text-3xl font-bold">Create an event</h1>
 
         <p className="mt-2 text-gray-500">
-          Set up your event details and appearance. Once created, your event
-          will automatically become visible to visitors on the public Gee8
-          Events page. You can later change its status to draft, closed or
-          completed.
+          Set up your event details and appearance, then save it as a draft or
+          publish it.
         </p>
+
+        {!canCreate && (
+          <div className="mt-6">
+            <EventCreationAccessNotice profile={profile} />
+          </div>
+        )}
 
         {params.error && (
           <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
@@ -47,11 +71,11 @@ async function NewEventForm({
           </div>
         )}
 
-        <form
-          action={createEvent}
-          encType="multipart/form-data"
-          className="mt-8 space-y-6"
-        >
+        {canCreate && (
+          <form
+            action={publishEvent}
+            className="mt-8 space-y-6"
+          >
           <section className="rounded-2xl border bg-white p-6">
             <h2 className="text-lg font-bold">Event information</h2>
 
@@ -211,12 +235,21 @@ async function NewEventForm({
 
             <button
               type="submit"
+              formAction={saveEventAsDraft}
+              className="rounded-xl border border-gray-300 bg-white px-6 py-3 font-semibold text-gray-800 transition hover:bg-gray-50"
+            >
+              Save as draft
+            </button>
+            <button
+              type="submit"
+              formAction={publishEvent}
               className="rounded-xl bg-[#e76b24] px-6 py-3 font-semibold text-white transition hover:bg-[#cf5b1d]"
             >
-              Create and publish event
+              Publish event
             </button>
           </div>
-        </form>
+          </form>
+        )}
       </div>
     </main>
   );

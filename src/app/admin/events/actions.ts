@@ -19,6 +19,14 @@ const IMAGE_FIELDS = [
   { field: "organisation_logo_file", column: "organisation_logo_url" },
 ] as const;
 
+const PLATFORM_STAFF_ROLES = [
+  "platform_owner",
+  "platform_admin",
+  "developer",
+  "support",
+  "analyst",
+];
+
 async function requireActiveAccount() {
   const supabase = await createClient();
   const {
@@ -35,19 +43,18 @@ async function requireActiveAccount() {
 
   if (error || !profile) redirect("/admin");
 
-  const staffRoles = [
-    "platform_owner",
-    "platform_admin",
-    "developer",
-    "support",
-    "analyst",
-  ];
+  const authorisedRole =
+    profile.platform_role === "event_admin" ||
+    PLATFORM_STAFF_ROLES.includes(profile.platform_role ?? "");
 
-  if (
-    profile.account_status !== "active" &&
-    !staffRoles.includes(profile.platform_role ?? "")
-  ) {
-    redirect("/admin");
+  if (profile.account_status !== "active" || !authorisedRole) {
+    const access =
+      profile.account_status === "pending" ||
+      profile.account_status === "suspended" ||
+      profile.account_status === "restricted"
+        ? profile.account_status
+        : "unauthorised";
+    redirect(`/admin?access=${access}`);
   }
 
   return { supabase, user };
@@ -95,7 +102,13 @@ async function uploadEventImages(
       });
 
     if (error) {
-      console.error("Gee8 image upload error:", error);
+      console.error("[event-creation] image_upload_failed", {
+        userId,
+        eventId,
+        imageField: item.field,
+        statusCode: error.statusCode,
+        message: error.message,
+      });
       throw new Error("An image could not be uploaded. Please try again.");
     }
 
@@ -109,7 +122,10 @@ async function uploadEventImages(
   return updates;
 }
 
-export async function createEvent(formData: FormData) {
+async function createEventWithStatus(
+  formData: FormData,
+  status: "draft" | "published"
+) {
   const { supabase, user } = await requireActiveAccount();
 
   const name = value(formData, "name");
@@ -122,11 +138,44 @@ export async function createEvent(formData: FormData) {
     `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80)}-${crypto.randomUUID().slice(0, 8)}`;
 
   const guestValue = Number(value(formData, "max_guests") || 2);
+  const createdBy = user.id;
+
+  console.info("[event-creation] events_insert_started", {
+    authenticatedUserId: user.id,
+    createdBy,
+    status,
+  });
+
+  const { data: databaseRole, error: databaseRoleError } =
+    await supabase.rpc("current_platform_role");
+
+  console.info("[event-creation] db_auth_context_probe", {
+    authenticatedUserId: user.id,
+    currentPlatformRole: databaseRole,
+    rpcErrorCode: databaseRoleError?.code,
+    rpcErrorMessage: databaseRoleError?.message,
+  });
+
+  const { data: authContext, error: authContextError } = await supabase.rpc(
+    "debug_event_auth_context"
+  );
+  const authContextRow = Array.isArray(authContext)
+    ? authContext[0]
+    : authContext;
+
+  console.info("[event-creation] debug_event_auth_context_probe", {
+    authenticatedUserId: user.id,
+    createdBy,
+    returnedAuthUid: authContextRow?.auth_uid ?? null,
+    returnedAuthRole: authContextRow?.auth_role ?? null,
+    rpcErrorCode: authContextError?.code,
+    rpcErrorMessage: authContextError?.message,
+  });
 
   const { data, error } = await supabase
     .from("events")
     .insert({
-      created_by: user.id,
+      created_by: createdBy,
       name,
       slug,
       description: value(formData, "description") || null,
@@ -140,41 +189,95 @@ export async function createEvent(formData: FormData) {
       primary_color: value(formData, "primary_color") || "#C85A24",
       secondary_color: value(formData, "secondary_color") || "#202020",
       ticket_color: value(formData, "ticket_color") || "#FFFFFF",
-      status: "published",
+      status,
     })
     .select("id")
     .single();
 
   if (error || !data) {
-    console.error("Gee8 create event error:", error);
+    console.error("[event-creation] events_insert_failed", {
+      authenticatedUserId: user.id,
+      createdBy,
+      code: error?.code,
+      message: error?.message ?? "Insert returned no event row.",
+    });
     redirect("/admin/events/new?error=save_failed");
   }
 
+  console.info("[event-creation] events_insert_succeeded", {
+    authenticatedUserId: user.id,
+    createdBy,
+    eventId: data.id,
+  });
+
+  let imageUpdates: Record<string, string>;
   try {
-    const imageUpdates = await uploadEventImages(
+    console.info("[event-creation] image_upload_started", {
+      authenticatedUserId: user.id,
+      createdBy,
+      eventId: data.id,
+    });
+
+    imageUpdates = await uploadEventImages(
       supabase,
       user.id,
       data.id,
       formData
     );
 
-    if (Object.keys(imageUpdates).length) {
-      const { error: imageSaveError } = await supabase
-        .from("events")
-        .update(imageUpdates)
-        .eq("id", data.id);
-
-      if (imageSaveError) {
-        throw new Error("Images uploaded but could not be attached to the event.");
-      }
-    }
+    console.info("[event-creation] image_upload_completed", {
+      eventId: data.id,
+      imageCount: Object.keys(imageUpdates).length,
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Image upload failed.";
 
+    console.error("[event-creation] image_upload_stage_failed", {
+      authenticatedUserId: user.id,
+      createdBy,
+      eventId: data.id,
+      message,
+    });
+
     redirect(
       `/admin/events/${data.id}/edit?error=${encodeURIComponent(message)}`
     );
+  }
+
+  if (Object.keys(imageUpdates).length) {
+    console.info("[event-creation] events_update_started", {
+      authenticatedUserId: user.id,
+      createdBy,
+      eventId: data.id,
+      imageCount: Object.keys(imageUpdates).length,
+    });
+
+    const { error: imageSaveError } = await supabase
+      .from("events")
+      .update(imageUpdates)
+      .eq("id", data.id);
+
+    if (imageSaveError) {
+      console.error("[event-creation] events_update_failed", {
+        authenticatedUserId: user.id,
+        createdBy,
+        eventId: data.id,
+        code: imageSaveError.code,
+        message: imageSaveError.message,
+      });
+      redirect(
+        `/admin/events/${data.id}/edit?error=${encodeURIComponent(
+          "Images uploaded but could not be attached to the event."
+        )}`
+      );
+    }
+
+    console.info("[event-creation] events_update_succeeded", {
+      authenticatedUserId: user.id,
+      createdBy,
+      eventId: data.id,
+    });
   }
 
   revalidatePath("/admin");
@@ -183,6 +286,18 @@ export async function createEvent(formData: FormData) {
   revalidatePath(`/e/${slug}`);
 
   redirect(`/admin/events/${data.id}?created=1`);
+}
+
+export async function saveEventAsDraft(formData: FormData) {
+  await createEventWithStatus(formData, "draft");
+}
+
+export async function publishEvent(formData: FormData) {
+  await createEventWithStatus(formData, "published");
+}
+
+export async function createEvent(formData: FormData) {
+  await publishEvent(formData);
 }
 
 export async function updateEvent(formData: FormData) {
