@@ -43,10 +43,13 @@ async function requireActiveAccount() {
     "analyst",
   ];
 
-  if (
-    profile.account_status !== "active" &&
-    !staffRoles.includes(profile.platform_role ?? "")
-  ) {
+  const isPlatformStaff = staffRoles.includes(profile.platform_role ?? "");
+
+  if (profile.account_status !== "active" && !isPlatformStaff) {
+    redirect("/admin");
+  }
+
+  if (profile.platform_role !== "event_admin" && !isPlatformStaff) {
     redirect("/admin");
   }
 
@@ -118,6 +121,12 @@ export async function createEvent(formData: FormData) {
     redirect("/admin/events/new?error=name_required");
   }
 
+  const intent = value(formData, "intent");
+  if (intent !== "draft" && intent !== "publish") {
+    redirect("/admin/events/new?error=invalid_action");
+  }
+
+  const eventStatus = intent === "draft" ? "draft" : "published";
   const slug =
     `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80)}-${crypto.randomUUID().slice(0, 8)}`;
 
@@ -140,7 +149,7 @@ export async function createEvent(formData: FormData) {
       primary_color: value(formData, "primary_color") || "#C85A24",
       secondary_color: value(formData, "secondary_color") || "#202020",
       ticket_color: value(formData, "ticket_color") || "#FFFFFF",
-      status: "published",
+      status: eventStatus,
     })
     .select("id")
     .single();
@@ -182,7 +191,7 @@ export async function createEvent(formData: FormData) {
   revalidatePath("/events");
   revalidatePath(`/e/${slug}`);
 
-  redirect(`/admin/events/${data.id}?created=1`);
+  redirect(`/admin/events/${data.id}?created=1&status=${eventStatus}`);
 }
 
 export async function updateEvent(formData: FormData) {
