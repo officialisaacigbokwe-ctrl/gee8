@@ -33,17 +33,18 @@ async function NewEventForm({
         <h1 className="mt-5 text-3xl font-bold">Create an event</h1>
 
         <p className="mt-2 text-gray-500">
-          Set up your event details and appearance. Once created, your event
-          will automatically become visible to visitors on the public Gee8
-          Events page. You can later change its status to draft, closed or
-          completed.
+          Set up your event details and appearance. Save it as a draft while
+          you prepare it, or publish it when it is ready. Only published events
+          appear on the public Gee8 Events page.
         </p>
 
         {params.error && (
           <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
             {params.error === "name_required"
               ? "Please enter an event name."
-              : "We couldn't save your event. Please check the details and try again."}
+              : params.error === "save_failed"
+                ? "We couldn't save your event. Please try again. If this continues, contact platform support."
+                : "Something went wrong while creating the event."}
           </div>
         )}
 
@@ -211,9 +212,19 @@ async function NewEventForm({
 
             <button
               type="submit"
+              name="intent"
+              value="draft"
+              className="rounded-xl border border-gray-300 bg-white px-6 py-3 font-semibold text-[#242424] transition hover:bg-gray-50"
+            >
+              Save as draft
+            </button>
+            <button
+              type="submit"
+              name="intent"
+              value="publish"
               className="rounded-xl bg-[#e76b24] px-6 py-3 font-semibold text-white transition hover:bg-[#cf5b1d]"
             >
-              Create and publish event
+              Publish event
             </button>
           </div>
         </form>
