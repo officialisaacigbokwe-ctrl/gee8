@@ -31,14 +31,13 @@ function EventLoadError({
         </h1>
 
         <p className="mt-3 text-sm leading-6 text-gray-600">
-          We could not load this event right now. Please try again.
-          Your registration has not been submitted.
+          We could not load this event right now. Please refresh the page
+          shortly. Your registration has not been submitted.
         </p>
 
         <p className="mt-5 rounded-lg bg-gray-50 p-3 font-mono text-xs text-gray-500">
           {code}
         </p>
-
         <a
           href={`/e/${encodeURIComponent(slug)}`}
           className="mt-6 inline-block rounded-lg bg-[#e76b24] px-6 py-3 text-sm font-bold text-white hover:bg-[#cf5b1b]"

@@ -285,7 +285,7 @@ async function createEventWithStatus(
   revalidatePath("/events");
   revalidatePath(`/e/${slug}`);
 
-  redirect(`/admin/events/${data.id}?created=1`);
+  redirect(`/admin/events/${data.id}?created=1&status=${status}`);
 }
 
 export async function saveEventAsDraft(formData: FormData) {

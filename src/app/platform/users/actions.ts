@@ -6,21 +6,24 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
 
-type AccountStatus = "active" | "restricted" | "suspended";
+type AccountStatus = "pending" | "active" | "restricted" | "suspended";
+type AccountRole = "attendee" | "event_admin";
 
 export async function updateAccountStatus(formData: FormData) {
   const userId = String(formData.get("user_id") || "").trim();
   const status = String(formData.get("status") || "").trim() as AccountStatus;
+  const platformRole = String(formData.get("platform_role") || "").trim() as AccountRole;
   const reason = String(formData.get("reason") || "").trim();
 
   if (
     !/^[0-9a-f-]{36}$/i.test(userId) ||
-    !["active", "restricted", "suspended"].includes(status)
+    !["pending", "active", "restricted", "suspended"].includes(status) ||
+    !["attendee", "event_admin"].includes(platformRole)
   ) {
     redirect("/platform/users?error=invalid_request");
   }
 
-  if (status !== "active" && reason.length < 5) {
+  if ((status === "restricted" || status === "suspended") && reason.length < 5) {
     redirect("/platform/users?error=reason_required");
   }
 
@@ -59,6 +62,7 @@ export async function updateAccountStatus(formData: FormData) {
     .from("profiles")
     .update({
       account_status: status,
+      platform_role: platformRole,
       account_status_reason: reason || null,
       reviewed_at: new Date().toISOString(),
       reviewed_by: user.id,

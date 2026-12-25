@@ -103,7 +103,7 @@ async function UsersContent({
 
         {updated && (
           <div className="mt-6 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-            Account status updated successfully.
+            Account access and role updated successfully.
           </div>
         )}
 
@@ -130,7 +130,7 @@ async function UsersContent({
             <h2 className="text-xl font-bold">Platform accounts</h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              Approve new organisers or change existing account access.
+              Assign attendee or organiser access, approve accounts, and manage account status.
             </p>
           </div>
 
@@ -193,6 +193,17 @@ async function UsersContent({
                             value={account.id}
                           />
 
+                          <label className="block text-xs font-semibold text-gray-600">Account role</label>
+                          <select
+                            name="platform_role"
+                            defaultValue={account.platform_role === "event_admin" ? "event_admin" : "attendee"}
+                            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                          >
+                            <option value="attendee">Attendee</option>
+                            <option value="event_admin">Organiser</option>
+                          </select>
+
+                          <label className="block text-xs font-semibold text-gray-600">Account status</label>
                           <select
                             name="status"
                             defaultValue={account.account_status}

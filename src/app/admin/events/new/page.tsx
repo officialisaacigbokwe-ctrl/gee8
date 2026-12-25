@@ -53,8 +53,9 @@ async function NewEventForm({
         <h1 className="mt-5 text-3xl font-bold">Create an event</h1>
 
         <p className="mt-2 text-gray-500">
-          Set up your event details and appearance, then save it as a draft or
-          publish it.
+          Set up your event details and appearance. Save it as a draft while
+          you prepare it, or publish it when it is ready. Only published events
+          appear on the public Gee8 Events page.
         </p>
 
         {!canCreate && (
@@ -67,7 +68,9 @@ async function NewEventForm({
           <div className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
             {params.error === "name_required"
               ? "Please enter an event name."
-              : "We couldn't save your event. Please check the details and try again."}
+              : params.error === "save_failed"
+                ? "We couldn't save your event. Please try again. If this continues, contact platform support."
+                : "Something went wrong while creating the event."}
           </div>
         )}
 
